@@ -6,7 +6,7 @@ Corte vertical de transferencias: servidor (Java 21, Spring Boot 3, WebFlux) y p
 
 - JDK 21 (`JAVA_HOME` apuntando a él). Maven no hace falta: el proyecto trae `backend/mvnw`.
 - Node.js 22 o superior y npm 11.
-- Chrome o Edge.
+- Chrome o Edge y k6.
 
 ## Instalar
 
@@ -38,3 +38,7 @@ Un solo comando:
 powershell -ExecutionPolicy Bypass -File .\pruebas.ps1   # Windows
 ./pruebas.sh                                             # Linux, macOS o Git Bash
 ```
+
+## Rendimiento
+
+`k6 run perf/transferencias.js` con el servidor arriba: POST p95 129,53 ms y GET p95 124,34 ms (perf/RESULTADOS.md).
