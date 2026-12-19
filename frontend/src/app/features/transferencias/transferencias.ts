@@ -3,12 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { entorno } from '../../core/entorno';
 import { enmascararNumero, formatearFechaHora, formatearPesos } from '../../core/formato';
 import { TEXTOS } from '../../core/mensajes';
-import { HistorialTransferencias } from '../../core/modelos/contrato';
+import { HistorialTransferencias, RespuestaTransferencia } from '../../core/modelos/contrato';
 import { TransferenciasApi } from '../../core/servicios/transferencias-api';
+import { NuevaTransferenciaComponent } from './nueva-transferencia';
 
 // #5.2 validación coherente WCAG datos sensibles
 @Component({
   selector: 'app-transferencias',
+  imports: [NuevaTransferenciaComponent],
   templateUrl: './transferencias.html',
   styleUrl: './transferencias.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -117,6 +119,12 @@ export class TransferenciasComponent {
       return;
     }
     this.pagina.update((actual) => actual + 1);
+    this.cargar();
+  }
+
+  // #5.2 actualiza saldo cupo historial
+  alTransferir(_respuesta: RespuestaTransferencia): void {
+    this.pagina.set(0);
     this.cargar();
   }
 }

@@ -33,6 +33,8 @@ export const entorno = {
   descripcionMaxima: 40,
   // #5.2 paginado de 20
   tamanoPagina: 20,
+  // #6 datos protegidos
+  claveBorrador: 'cordillera.transferencias.borrador',
 } as const;
 
 // #4.2 404 CUENTA_NO_ENCONTRADA

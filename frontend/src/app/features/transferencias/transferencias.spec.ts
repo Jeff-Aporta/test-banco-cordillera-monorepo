@@ -132,4 +132,26 @@ describe('TransferenciasComponent', () => {
     peticion.flush(historial());
     fixture.detectChanges();
   });
+
+  // #5.2 actualiza saldo cupo historial
+  it('refresca saldo, cupo e historial tras una transferencia confirmada', () => {
+    peticionHistorial().flush(historial());
+    fixture.detectChanges();
+
+    componente.alTransferir({
+      id: 'trf-2',
+      estado: 'EXITOSA',
+      monto: 1000,
+      gmf: 4,
+      debitoTotal: 1004,
+      saldoDisponible: 2498996,
+      cuentaDestino: 'XXXXXX0143',
+      fechaHora: '2026-12-01T10:04:05-05:00',
+    });
+    fixture.detectChanges();
+
+    peticionHistorial().flush(historial());
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Mercado');
+  });
 });

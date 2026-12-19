@@ -41,6 +41,9 @@
     </dl>
   </section>
 
+  <!-- #5.2 paso de confirmación -->
+  <app-nueva-transferencia [idCuentaOrigen]="idCuentaSeleccionada()" [numeroCuentaOrigen]="cuentaActual().numero" [exentaGmf]="exentaGmf()" [saldoDisponible]="saldoDisponible()" [cupoDiarioDisponible]="cupoDiarioDisponible()" (transferida)="alTransferir($event)" />
+
   <!-- #2 doble débito 30-nov -->
   <section class="panel" aria-labelledby="titulo-historial" [attr.aria-busy]="cargando()">
     <h2 id="titulo-historial">{{ textos.HISTORIAL_TITULO }}</h2>

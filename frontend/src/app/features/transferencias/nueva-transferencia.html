@@ -1,0 +1,135 @@
+<!-- #5.2 paso de confirmación -->
+<section class="panel" aria-labelledby="titulo-formulario">
+  <h2 id="titulo-formulario">{{ textos.FORMULARIO_TITULO }}</h2>
+
+  <!-- #6 WCAG 2.2 AA -->
+  <p class="paso" aria-live="polite">{{ mensajeEstado() }}</p>
+
+  <!-- #2 abandono por recarga -->
+  @if (avisoBorrador(); as aviso) {
+    <p class="aviso" role="status">{{ aviso }}</p>
+  }
+
+  <!-- #4.2 respuesta 201 -->
+  @if (comprobante(); as comp) {
+    <div class="comprobante" role="status">
+      <h3>{{ textos.COMPROBANTE_TITULO }}</h3>
+      <dl>
+        <div>
+          <dt>{{ textos.COMPROBANTE_ID }}</dt>
+          <dd>{{ comp.id }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.COMPROBANTE_FECHA }}</dt>
+          <dd>{{ formatearFechaHora(comp.fechaHora) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_MONTO }}</dt>
+          <dd>{{ formatearPesos(comp.monto) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_GMF }}</dt>
+          <dd>{{ comp.gmf === 0 ? textos.RESUMEN_EXENTA : formatearPesos(comp.gmf) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_DEBITO }}</dt>
+          <dd>{{ formatearPesos(comp.debitoTotal) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_DESTINO }}</dt>
+          <dd>{{ comp.cuentaDestino }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.SALDO_DISPONIBLE }}</dt>
+          <dd>{{ formatearPesos(comp.saldoDisponible) }}</dd>
+        </div>
+      </dl>
+    </div>
+  }
+
+  <!-- #4.2 400 VALIDACION -->
+  @if (errorServidor(); as error) {
+    <div class="error" role="alert" tabindex="-1" #resumenErrores>
+      <p>{{ error }}</p>
+    </div>
+  }
+
+  <!-- #5.2 paso de confirmación -->
+  @if (paso() === 'datos') {
+    <p class="paso">Paso 1 de 2: datos de la transferencia</p>
+    <!-- #5.2 mensajes iguales al servidor -->
+    <form [formGroup]="formulario" (ngSubmit)="solicitarConfirmacion()" novalidate>
+      <div class="campo">
+        <!-- #4.2 400 VALIDACION -->
+        <label for="destino">{{ textos.DESTINO }}</label>
+        <input id="destino" #campoDestino name="destino" type="text" inputmode="numeric" autocomplete="off" maxlength="10" formControlName="destino" [attr.aria-invalid]="errorDestino() ? 'true' : 'false'" [attr.aria-describedby]="descritoPorDestino()" />
+        <p id="ayuda-destino" class="ayuda">{{ textos.DESTINO_AYUDA }}</p>
+        @if (errorDestino(); as errorDestinoTexto) {
+          <p id="error-destino" class="error-campo">{{ errorDestinoTexto }}</p>
+        }
+      </div>
+
+      <div class="campo">
+        <!-- #4.1 máximo 3.000.000 -->
+        <!-- #4.1 mínimo 1.000 -->
+        <label for="monto">{{ textos.MONTO }}</label>
+        <input id="monto" #campoMonto name="monto" type="number" inputmode="numeric" step="1" min="1000" max="3000000" formControlName="monto" [attr.aria-invalid]="errorMonto() ? 'true' : 'false'" [attr.aria-describedby]="descritoPorMonto()" />
+        <p id="ayuda-monto" class="ayuda">Entre $1.000 y $3.000.000 de pesos.</p>
+        @if (errorMonto(); as errorMontoTexto) {
+          <p id="error-monto" class="error-campo">{{ errorMontoTexto }}</p>
+        }
+      </div>
+
+      <div class="campo">
+        <!-- #4.1 descripción 40 caracteres -->
+        <label for="descripcion">{{ textos.DESCRIPCION }}</label>
+        <input id="descripcion" #campoDescripcion name="descripcion" type="text" maxlength="40" formControlName="descripcion" [attr.aria-invalid]="errorDescripcion() ? 'true' : 'false'" [attr.aria-describedby]="descritoPorDescripcion()" />
+        <p id="ayuda-descripcion" class="ayuda">{{ textos.DESCRIPCION_AYUDA }} ({{ longitudDescripcion() }}/40)</p>
+        @if (errorDescripcion(); as errorDescripcionTexto) {
+          <p id="error-descripcion" class="error-campo">{{ errorDescripcionTexto }}</p>
+        }
+      </div>
+
+      <div class="acciones">
+        <!-- #5.2 paso de confirmación -->
+        <button type="submit" class="primario">Continuar a la confirmación</button>
+        <button type="button" class="secundario" (click)="cancelar()">Descartar</button>
+      </div>
+    </form>
+  } @else {
+    <!-- #4.3 GMF 4 por mil -->
+    <div class="confirmacion" tabindex="-1" #bloqueConfirmacion aria-labelledby="titulo-confirmacion">
+      <!-- #4.3 débito total -->
+      <h3 id="titulo-confirmacion">{{ textos.CONFIRMACION_TITULO }}</h3>
+      <p class="paso">Paso 2 de 2: confirmación</p>
+      <dl>
+        <div>
+          <dt>{{ textos.RESUMEN_DESTINO }}</dt>
+          <dd>{{ destinoEnmascarado() }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_MONTO }}</dt>
+          <dd>{{ formatearPesos(montoActual() ?? 0) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_GMF }}</dt>
+          <dd>{{ exentaGmf() ? textos.RESUMEN_EXENTA : formatearPesos(gmf()) }}</dd>
+        </div>
+        <div>
+          <dt>{{ textos.RESUMEN_DEBITO }}</dt>
+          <dd>{{ formatearPesos(debitoTotal()) }}</dd>
+        </div>
+      </dl>
+      <div class="acciones">
+        <!-- #4.2 POST transferencias -->
+        <button type="button" class="primario" [disabled]="enviando()" (click)="confirmar()">
+          {{ enviando() ? textos.ENVIANDO : textos.CONFIRMAR }}
+        </button>
+        <!-- #5.2 paso de confirmación -->
+        <button type="button" class="secundario" [disabled]="enviando()" (click)="volver()">
+          {{ textos.VOLVER }}
+        </button>
+      </div>
+    </div>
+  }
+</section>
