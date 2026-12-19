@@ -172,6 +172,19 @@ class PruebasReglas extends BasePruebas {
     }
 
     @Test
+    @DisplayName("TOPE_DIARIO_EXCEDIDO: la suma del día no puede pasar de 5.000.000")
+    void topeDiarioExcedido() {
+        peticionTransferencia(CLIENTE_DOS, CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 1")
+                .exchange()
+                .expectStatus().isCreated();
+
+        peticionTransferencia(CLIENTE_DOS, CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 2")
+                .exchange()
+                .expectStatus().isEqualTo(422)
+                .expectBody().jsonPath("$.codigo").isEqualTo("TOPE_DIARIO_EXCEDIDO");
+    }
+
+    @Test
     @DisplayName("SALDO_INSUFICIENTE: el saldo no cubre el monto más el GMF")
     void saldoInsuficiente() {
         peticionTransferencia(CLIENTE_CUATRO, CUENTA_CINCO, "4001239921", 1_000_001L, "prueba saldo")

@@ -26,6 +26,8 @@ public abstract class BasePruebas {
 
     protected static final String CLIENTE_UNO = "CLI-1001";
 
+    protected static final String CLIENTE_DOS = "CLI-2002";
+
     protected static final String CLIENTE_CUATRO = "CLI-4004";
 
     @Autowired

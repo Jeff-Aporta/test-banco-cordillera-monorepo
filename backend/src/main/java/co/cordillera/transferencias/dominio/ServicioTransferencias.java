@@ -139,18 +139,26 @@ public class ServicioTransferencias {
                     long gmf = Gmf.calcular(monto, origenBloqueado.exentaGmf());
                     long debito = monto + gmf;
                     Instant ahora = calendario.ahora();
-                    // #4.2 422 SALDO_INSUFICIENTE
-                    if (origenBloqueado.saldoDisponible() < debito) {
-                        return Mono.error(new ErrorNegocioException(CodigoError.SALDO_INSUFICIENTE));
-                    }
-                    // #5.1 débito y crédito atómicos
-                    return escritura.debitar(origenBloqueado.id(), debito)
-                            .flatMap(filasDebito -> {
-                                if (filasDebito != 1L) {
+                    return transferencias
+                            .montosDelDia(origenBloqueado.id(), calendario.inicioDiaUtc(ahora), calendario.finDiaUtc(ahora))
+                            .flatMap(enviadoHoy -> {
+                                // #4.3 tope diario sin GMF
+                                if (enviadoHoy + monto > ParametrosProducto.TOPE_DIARIO) {
+                                    return Mono.error(new ErrorNegocioException(CodigoError.TOPE_DIARIO_EXCEDIDO));
+                                }
+                                // #4.2 422 SALDO_INSUFICIENTE
+                                if (origenBloqueado.saldoDisponible() < debito) {
                                     return Mono.error(new ErrorNegocioException(CodigoError.SALDO_INSUFICIENTE));
                                 }
-                                return escritura.creditar(destinoBloqueado.id(), monto)
-                                        .then(Mono.defer(() -> registrarTransferencia(idCliente, solicitud, origenBloqueado, destinoBloqueado, monto, gmf, debito, ahora)));
+                                // #5.1 débito y crédito atómicos
+                                return escritura.debitar(origenBloqueado.id(), debito)
+                                        .flatMap(filasDebito -> {
+                                            if (filasDebito != 1L) {
+                                                return Mono.error(new ErrorNegocioException(CodigoError.SALDO_INSUFICIENTE));
+                                            }
+                                            return escritura.creditar(destinoBloqueado.id(), monto)
+                                                    .then(Mono.defer(() -> registrarTransferencia(idCliente, solicitud, origenBloqueado, destinoBloqueado, monto, gmf, debito, ahora)));
+                                        });
                             });
                 });
     }

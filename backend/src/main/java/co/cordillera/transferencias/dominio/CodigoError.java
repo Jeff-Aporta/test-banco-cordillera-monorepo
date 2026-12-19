@@ -15,6 +15,8 @@ public enum CodigoError {
     CUENTA_DESTINO_INEXISTENTE(HttpStatus.UNPROCESSABLE_ENTITY, "La cuenta destino no existe en el banco."),
     // #4.2 422 MONTO_FUERA_DE_RANGO
     MONTO_FUERA_DE_RANGO(HttpStatus.UNPROCESSABLE_ENTITY, "El monto debe estar entre 1.000 y 3.000.000 de pesos."),
+    // #4.2 422 TOPE_DIARIO_EXCEDIDO
+    TOPE_DIARIO_EXCEDIDO(HttpStatus.UNPROCESSABLE_ENTITY, "La transferencia supera el tope diario de 5.000.000 de pesos de la cuenta."),
     // #4.2 422 SALDO_INSUFICIENTE
     SALDO_INSUFICIENTE(HttpStatus.UNPROCESSABLE_ENTITY, "El saldo disponible no cubre el monto más el GMF de la transferencia.");
 
