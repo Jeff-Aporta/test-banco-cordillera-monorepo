@@ -1,0 +1,218 @@
+// #5.2 pantalla saldo cupo historial
+.pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 60rem;
+  margin: 0 auto;
+}
+
+// #5.2 validación coherente WCAG datos sensibles
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+// #6 WCAG 2.2 AA
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+// #5.2 carga vacío error
+.panel {
+  background: #ffffff;
+  border: 1px solid #d7dce2;
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+// #4.2 400 VALIDACION
+.campo {
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+}
+
+// #6 WCAG 2.2 AA
+label {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+// #6 desde 360 px
+select {
+  font-size: 1rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid #98a2b3;
+  border-radius: 6px;
+  min-height: 44px;
+  max-width: 22rem;
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #101828;
+}
+
+// #6 WCAG 2.2 AA Chrome Edge Firefox 360 px
+select:focus-visible,
+button:focus-visible,
+.tabla-envoltura:focus-visible {
+  outline: 3px solid #175cd3;
+  outline-offset: 2px;
+}
+
+// #4.3 saldo disponible
+.resumen {
+  margin: 0;
+}
+
+.resumen > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  // #4.3 cupo diario
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #eaecf0;
+}
+
+// #4.3 tope diario sin GMF
+.resumen > div:last-child {
+  border-bottom: none;
+}
+
+// #4.3 enmascarado 4 dígitos
+dt {
+  color: #475467;
+}
+
+dd {
+  margin: 0;
+  font-weight: 600;
+  // #4.3 débito total
+  text-align: right;
+}
+
+// #5.2 carga vacío error
+.carga,
+.vacio {
+  color: #475467;
+  background: #f9fafb;
+  border: 1px dashed #d0d5dd;
+  border-radius: 6px;
+  padding: 1rem;
+  margin: 0;
+}
+
+// #4.2 422 SALDO_INSUFICIENTE
+.error {
+  background: #fef3f2;
+  border: 1px solid #fda29b;
+  border-left-width: 4px;
+  border-radius: 6px;
+  color: #912018;
+  padding: 0.75rem;
+}
+
+// #6 WCAG 2.2 AA
+.error button {
+  margin-top: 0.5rem;
+}
+
+// #4.2 orden reciente tamano máx 50
+.tabla-envoltura {
+  overflow-x: auto;
+  border: 1px solid #eaecf0;
+  border-radius: 6px;
+}
+
+// #4.1 60 históricas
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 40rem;
+}
+
+// #6 WCAG 2.2 AA
+th,
+td {
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #eaecf0;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+// #6 desde 360 px
+th {
+  background: #f9fafb;
+  color: #344054;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  // #5.2 historial 20 en 20 con estados
+  margin-top: 0.75rem;
+}
+
+button {
+  font-size: 1rem;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  // #6 WCAG 2.2 AA
+  cursor: pointer;
+}
+
+// #6 desde 360 px
+button.secundario {
+  background: #ffffff;
+  color: #344054;
+  border-color: #98a2b3;
+}
+
+// #6 WCAG 2.2 AA Chrome Edge Firefox 360 px
+button[disabled] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+// #6 WCAG 2.2 AA
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// #6 desde 360 px
+@media (max-width: 600px) {
+  .resumen > div {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  dd {
+    text-align: left;
+  }
+
+  .paginacion {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+}

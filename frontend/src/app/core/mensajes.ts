@@ -66,6 +66,29 @@ export const MENSAJES_CAMPO = {
   DESCRIPCION_LARGA: 'La descripción admite máximo 40 caracteres.',
 } as const;
 
+// #5.2 paso de confirmación
+// #5.2 pantalla saldo cupo historial
+export const TEXTOS = {
+  APP_TITULO: 'Banco Cordillera · Transferencias',
+  PANTALLA_TITULO: 'Transferencias',
+  CUENTA_ORIGEN: 'Cuenta origen',
+  SALDO_DISPONIBLE: 'Saldo disponible',
+  CUPO_DIARIO: 'Cupo diario disponible',
+  EXENTA_GMF: 'Cuenta exenta de GMF',
+  NUMERO_ENMASCARADO: 'Número de cuenta',
+  HISTORIAL_TITULO: 'Historial de transferencias',
+  HISTORIAL_VACIO: 'Todavía no hay transferencias en esta cuenta.',
+  HISTORIAL_ERROR: 'No pudimos cargar el historial de transferencias.',
+  REINTENTAR: 'Reintentar',
+  // #5.2 paginado de 20
+  PAGINA: 'Página',
+  DE: 'de',
+  ANTERIOR: 'Anterior',
+  SIGUIENTE: 'Siguiente',
+  SIN_RESULTADOS: 'Sin resultados',
+  TOTAL: 'Total',
+} as const;
+
 // #4.2 cuerpo codigo mensaje
 export function mensajeDeError(codigo: string | null | undefined): string {
   if (!codigo) {

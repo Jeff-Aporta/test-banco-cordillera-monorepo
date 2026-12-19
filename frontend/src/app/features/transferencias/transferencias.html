@@ -1,0 +1,104 @@
+<!-- #5.2 pantalla saldo cupo historial -->
+<main class="pantalla" id="contenido">
+  <h1>{{ textos.PANTALLA_TITULO }}</h1>
+
+  <!-- #4.3 enmascarado 4 dígitos -->
+  <section class="panel" aria-labelledby="titulo-cuenta">
+    <h2 id="titulo-cuenta">Resumen de la cuenta</h2>
+
+    <!-- #4.2 sesión CLI-1001 -->
+    <div class="campo">
+      <label for="cuenta-origen">{{ textos.CUENTA_ORIGEN }}</label>
+      <select id="cuenta-origen" name="cuenta-origen" [value]="idCuentaSeleccionada()" (change)="cambiarCuenta($any($event.target).value)">
+        @for (cuenta of cuentas; track cuenta.id) {
+          <option [value]="cuenta.id">{{ enmascararNumero(cuenta.numero) }}</option>
+        }
+      </select>
+    </div>
+
+    <!-- #4.3 saldo disponible -->
+    <dl class="resumen">
+      <div>
+        <dt>{{ textos.NUMERO_ENMASCARADO }}</dt>
+        <dd>{{ numeroEnmascarado() }}</dd>
+      </div>
+      <div>
+        <dt>{{ textos.SALDO_DISPONIBLE }}</dt>
+        <dd>{{ saldoDisponible() === null ? '—' : formatearPesos(saldoDisponible()!) }}</dd>
+      </div>
+      <div>
+        <dt>{{ textos.CUPO_DIARIO }}</dt>
+        <dd>
+          {{ cupoDiarioDisponible() === null ? '—' : formatearPesos(cupoDiarioDisponible()!) }}
+        </dd>
+      </div>
+      @if (exentaGmf()) {
+        <div>
+          <dt>{{ textos.EXENTA_GMF }}</dt>
+          <dd>Sí</dd>
+        </div>
+      }
+    </dl>
+  </section>
+
+  <!-- #2 doble débito 30-nov -->
+  <section class="panel" aria-labelledby="titulo-historial" [attr.aria-busy]="cargando()">
+    <h2 id="titulo-historial">{{ textos.HISTORIAL_TITULO }}</h2>
+
+    <!-- #5.2 historial 20 en 20 con estados -->
+    @if (cargando()) {
+      <p class="carga" role="status">Cargando el historial…</p>
+    } @else if (error(); as mensajeError) {
+      <div class="error" role="alert">
+        <p>{{ mensajeError }}</p>
+        <button type="button" class="secundario" (click)="cargar()">{{ textos.REINTENTAR }}</button>
+      </div>
+    } @else if (!hayTransferencias()) {
+      <p class="vacio">{{ textos.HISTORIAL_VACIO }}</p>
+    } @else {
+      <div class="tabla-envoltura" tabindex="0" role="region" aria-labelledby="titulo-historial">
+        <!-- #4.2 estado EXITOSA RECHAZADA -->
+        <table>
+          <caption class="sr-only">
+            Transferencias de la cuenta, de la más reciente a la más antigua
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Destino</th>
+              <th scope="col">Descripción</th>
+              <th scope="col">Monto</th>
+              <th scope="col">GMF</th>
+              <th scope="col">Débito total</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of historial()!.transferencias; track fila.id) {
+              <tr>
+                <td data-column="Fecha">{{ formatearFechaHora(fila.fechaHora) }}</td>
+                <td data-column="Destino">{{ fila.cuentaDestino }}</td>
+                <td data-column="Descripción">{{ fila.descripcion ?? '—' }}</td>
+                <td data-column="Monto">{{ formatearPesos(fila.monto) }}</td>
+                <td data-column="GMF">{{ fila.gmf === 0 ? 'Sin GMF' : formatearPesos(fila.gmf) }}</td>
+                <td data-column="Débito total">{{ formatearPesos(fila.debitoTotal) }}</td>
+                <td data-column="Estado">{{ fila.estado === 'EXITOSA' ? 'Exitosa' : 'Rechazada' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- #4.2 orden reciente tamano máx 50 -->
+      <nav class="paginacion" aria-label="Paginación del historial">
+        <button type="button" class="secundario" [disabled]="pagina() === 0" (click)="paginaAnterior()">
+          {{ textos.ANTERIOR }}
+        </button>
+        <span aria-live="polite"> {{ textos.PAGINA }} {{ paginaVisible() }} {{ textos.DE }} {{ totalPaginas() }} · {{ textos.TOTAL }}: {{ historial()!.totalElementos }} </span>
+        <button type="button" class="secundario" [disabled]="paginaVisible() >= totalPaginas()" (click)="paginaSiguiente()">
+          {{ textos.SIGUIENTE }}
+        </button>
+      </nav>
+    }
+  </section>
+</main>
