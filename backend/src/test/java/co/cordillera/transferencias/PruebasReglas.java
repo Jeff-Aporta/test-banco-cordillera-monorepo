@@ -14,7 +14,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("Una transferencia válida se aprueba con el ejemplo del enunciado")
     void transferenciaValida() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 850_000L, "prueba válida")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 850_000L, "prueba válida")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
@@ -32,7 +32,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("VALIDACION: el número de cuenta destino debe tener 10 dígitos")
     void numeroDestinoInvalido() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "400123992", 850_000L, "prueba destino corto")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "400123992", 850_000L, "prueba destino corto")
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
@@ -55,7 +55,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("VALIDACION: la descripción admite máximo 40 caracteres")
     void descripcionDemasiadoLarga() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 850_000L, "prueba " + "x".repeat(40))
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 850_000L, "prueba " + "x".repeat(40))
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.codigo").isEqualTo("VALIDACION");
@@ -119,7 +119,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("CUENTA_NO_ENCONTRADA: la cuenta origen no pertenece al cliente")
     void cuentaOrigenAjena() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_TRES, "4001239921", 850_000L, "prueba ajena")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_TRES, "4001239921", 850_000L, "prueba ajena")
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_NO_ENCONTRADA");
@@ -129,7 +129,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("CUENTA_NO_ENCONTRADA: la cuenta origen no existe")
     void cuentaOrigenInexistente() {
-        peticionTransferencia(CLIENTE_UNO, "7f1c2a90-9999-4a10-9d00-000000000099", "4001239921", 850_000L, "prueba inexistente")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), "7f1c2a90-9999-4a10-9d00-000000000099", "4001239921", 850_000L, "prueba inexistente")
                 .exchange()
                 .expectStatus().isNotFound()
                 .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_NO_ENCONTRADA");
@@ -138,7 +138,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("MISMA_CUENTA: el destino no puede ser la cuenta origen")
     void mismaCuenta() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001237788", 850_000L, "prueba misma")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001237788", 850_000L, "prueba misma")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("MISMA_CUENTA");
@@ -147,7 +147,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("CUENTA_DESTINO_INEXISTENTE: el número destino no existe en el banco")
     void destinoInexistente() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4000000000", 850_000L, "prueba destino")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4000000000", 850_000L, "prueba destino")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("CUENTA_DESTINO_INEXISTENTE");
@@ -156,7 +156,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("MONTO_FUERA_DE_RANGO: por debajo del mínimo")
     void montoPorDebajoDelMinimo() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 999L, "prueba mínima")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 999L, "prueba mínima")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("MONTO_FUERA_DE_RANGO");
@@ -165,7 +165,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("MONTO_FUERA_DE_RANGO: por encima del máximo")
     void montoPorEncimaDelMaximo() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 3_000_001L, "prueba máximo")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 3_000_001L, "prueba máximo")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("MONTO_FUERA_DE_RANGO");
@@ -174,11 +174,11 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("TOPE_DIARIO_EXCEDIDO: la suma del día no puede pasar de 5.000.000")
     void topeDiarioExcedido() {
-        peticionTransferencia(CLIENTE_DOS, CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 1")
+        peticionTransferencia(CLIENTE_DOS, claveNueva(), CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 1")
                 .exchange()
                 .expectStatus().isCreated();
 
-        peticionTransferencia(CLIENTE_DOS, CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 2")
+        peticionTransferencia(CLIENTE_DOS, claveNueva(), CUENTA_TRES, "4001239921", 3_000_000L, "prueba tope 2")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("TOPE_DIARIO_EXCEDIDO");
@@ -187,7 +187,7 @@ class PruebasReglas extends BasePruebas {
     @Test
     @DisplayName("SALDO_INSUFICIENTE: el saldo no cubre el monto más el GMF")
     void saldoInsuficiente() {
-        peticionTransferencia(CLIENTE_CUATRO, CUENTA_CINCO, "4001239921", 1_000_001L, "prueba saldo")
+        peticionTransferencia(CLIENTE_CUATRO, claveNueva(), CUENTA_CINCO, "4001239921", 1_000_001L, "prueba saldo")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("SALDO_INSUFICIENTE");

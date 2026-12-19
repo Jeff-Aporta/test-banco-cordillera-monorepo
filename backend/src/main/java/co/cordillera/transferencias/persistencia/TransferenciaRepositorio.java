@@ -25,4 +25,8 @@ public interface TransferenciaRepositorio extends ReactiveCrudRepository<Transfe
     @Query("SELECT COALESCE(SUM(monto), 0) FROM transferencia WHERE id_cuenta_origen = :idCuenta AND estado = 'EXITOSA' AND fecha_hora_utc >= :desde AND fecha_hora_utc < :hasta")
     // #4.3 tope diario sin GMF
     Mono<Long> montosDelDia(UUID idCuenta, LocalDateTime desde, LocalDateTime hasta);
+
+    @Query("SELECT * FROM transferencia WHERE id_cliente = :idCliente AND clave_idempotencia = :clave")
+    // #2 sin doble débito
+    Mono<TransferenciaEntidad> findByIdClienteAndClaveIdempotencia(String idCliente, String clave);
 }

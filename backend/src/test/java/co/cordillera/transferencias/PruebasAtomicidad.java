@@ -12,7 +12,7 @@ class PruebasAtomicidad extends BasePruebas {
     @Test
     @DisplayName("El débito total sale de la origen y el monto entra a la destino")
     void saldosDespuesDelExito() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 850_000L, "prueba atomicidad")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 850_000L, "prueba atomicidad")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody().jsonPath("$.debitoTotal").isEqualTo(853400);
@@ -37,7 +37,7 @@ class PruebasAtomicidad extends BasePruebas {
     @Test
     @DisplayName("Un débito que consume todo el saldo se aprueba y deja el saldo en cero")
     void debitoExactoAlSaldo() {
-        peticionTransferencia(CLIENTE_CUATRO, CUENTA_CINCO, "4001239921", 1_000_000L, "prueba exactitud")
+        peticionTransferencia(CLIENTE_CUATRO, claveNueva(), CUENTA_CINCO, "4001239921", 1_000_000L, "prueba exactitud")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
@@ -54,7 +54,7 @@ class PruebasAtomicidad extends BasePruebas {
     @Test
     @DisplayName("Una transferencia rechazada no mueve ningún saldo")
     void rechazoNoMueveSaldos() {
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4000000000", 850_000L, "prueba rechazo")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4000000000", 850_000L, "prueba rechazo")
                 .exchange()
                 .expectStatus().isEqualTo(422);
 

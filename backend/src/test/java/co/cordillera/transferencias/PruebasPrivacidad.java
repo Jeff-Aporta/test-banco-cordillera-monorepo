@@ -14,7 +14,7 @@ class PruebasPrivacidad extends BasePruebas {
     @Test
     @DisplayName("La respuesta del POST solo muestra el número enmascarado del destino")
     void postNoExponeNumeroCompleto() {
-        String cuerpo = peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 850_000L, "prueba privacidad")
+        String cuerpo = peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 850_000L, "prueba privacidad")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody(String.class)
@@ -51,7 +51,7 @@ class PruebasPrivacidad extends BasePruebas {
     @Test
     @DisplayName("El cuerpo de error tampoco repite los datos recibidos")
     void errorNoExponeNumeroCompleto() {
-        String cuerpo = peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4000000000", 850_000L, "prueba privacidad")
+        String cuerpo = peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4000000000", 850_000L, "prueba privacidad")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody(String.class)

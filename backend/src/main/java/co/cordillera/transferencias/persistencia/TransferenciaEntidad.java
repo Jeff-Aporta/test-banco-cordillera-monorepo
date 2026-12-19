@@ -47,6 +47,10 @@ public record TransferenciaEntidad(
         @Column("fecha_hora_utc")
         LocalDateTime fechaHoraUtc,
 
+        // #2 sin doble débito
+        @Column("clave_idempotencia")
+        String claveIdempotencia,
+
         // #4.2 sesión CLI-1001
         @Column("id_cliente")
         String idCliente,

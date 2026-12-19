@@ -3,6 +3,7 @@ package co.cordillera.transferencias.soporte;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,10 +47,13 @@ public abstract class BasePruebas {
                 .block(Duration.ofSeconds(20));
     }
 
-    protected WebTestClient.RequestHeadersSpec<?> peticionTransferencia(String idCliente, String idCuentaOrigen, String numeroCuentaDestino, long monto, String descripcion) {
+    protected WebTestClient.RequestHeadersSpec<?> peticionTransferencia(String idCliente, String claveIdempotencia, String idCuentaOrigen, String numeroCuentaDestino, long monto, String descripcion) {
         WebTestClient.RequestBodySpec peticion = webTestClient.post()
                 .uri("/api/v1/transferencias")
                 .header("X-Cliente-Id", idCliente);
+        if (claveIdempotencia != null) {
+            peticion = peticion.header("Idempotency-Key", claveIdempotencia);
+        }
         Map<String, Object> cuerpo = new LinkedHashMap<>();
         cuerpo.put("idCuentaOrigen", idCuentaOrigen);
         cuerpo.put("numeroCuentaDestino", numeroCuentaDestino);
@@ -70,5 +74,9 @@ public abstract class BasePruebas {
         return webTestClient.get()
                 .uri("/api/v1/cuentas/" + idCuenta + "/transferencias" + consulta)
                 .header("X-Cliente-Id", idCliente);
+    }
+
+    protected String claveNueva() {
+        return UUID.randomUUID().toString();
     }
 }

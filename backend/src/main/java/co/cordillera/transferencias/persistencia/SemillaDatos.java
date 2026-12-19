@@ -110,10 +110,10 @@ public class SemillaDatos implements ApplicationRunner {
             if (!fecha.isBefore(inicioHoy)) {
                 fecha = fecha.minusDays(1);
             }
-            historicas.add(new TransferenciaEntidad(UUID.randomUUID(), idOrigen, idDestino, monto, gmf, monto + gmf, DESCRIPCIONES.get(aleatorio.nextInt(DESCRIPCIONES.size())), "EXITOSA", fecha, "CLI-1001", 2_500_000L));
+            historicas.add(new TransferenciaEntidad(UUID.randomUUID(), idOrigen, idDestino, monto, gmf, monto + gmf, DESCRIPCIONES.get(aleatorio.nextInt(DESCRIPCIONES.size())), "EXITOSA", fecha, null, "CLI-1001", 2_500_000L));
         }
         return Flux.fromIterable(historicas)
-                .flatMap(transferencia -> cliente.sql("INSERT INTO transferencia (id, id_cuenta_origen, id_cuenta_destino, monto, gmf, debito_total, descripcion, estado, fecha_hora_utc, id_cliente, saldo_resultante) VALUES (:id, :origen, :destino, :monto, :gmf, :debito, :descripcion, :estado, :fecha, :cliente, :saldo)").bind("id", transferencia.id()).bind("origen", transferencia.idCuentaOrigen()).bind("destino", transferencia.idCuentaDestino()).bind("monto", transferencia.monto()).bind("gmf", transferencia.gmf()).bind("debito", transferencia.debitoTotal()).bind("descripcion", transferencia.descripcion()).bind("estado", transferencia.estado()).bind("fecha", transferencia.fechaHoraUtc()).bind("cliente", transferencia.idCliente()).bind("saldo", transferencia.saldoResultado()).fetch().rowsUpdated().then())
+                .flatMap(transferencia -> cliente.sql("INSERT INTO transferencia (id, id_cuenta_origen, id_cuenta_destino, monto, gmf, debito_total, descripcion, estado, fecha_hora_utc, clave_idempotencia, id_cliente, saldo_resultante) VALUES (:id, :origen, :destino, :monto, :gmf, :debito, :descripcion, :estado, :fecha, :clave, :cliente, :saldo)").bind("id", transferencia.id()).bind("origen", transferencia.idCuentaOrigen()).bind("destino", transferencia.idCuentaDestino()).bind("monto", transferencia.monto()).bind("gmf", transferencia.gmf()).bind("debito", transferencia.debitoTotal()).bind("descripcion", transferencia.descripcion()).bind("estado", transferencia.estado()).bind("fecha", transferencia.fechaHoraUtc()).bind("cliente", transferencia.idCliente()).bind("saldo", transferencia.saldoResultado()).bindNull("clave", String.class).fetch().rowsUpdated().then())
                 .then();
     }
 }

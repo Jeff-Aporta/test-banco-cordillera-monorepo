@@ -18,7 +18,9 @@ public enum CodigoError {
     // #4.2 422 TOPE_DIARIO_EXCEDIDO
     TOPE_DIARIO_EXCEDIDO(HttpStatus.UNPROCESSABLE_ENTITY, "La transferencia supera el tope diario de 5.000.000 de pesos de la cuenta."),
     // #4.2 422 SALDO_INSUFICIENTE
-    SALDO_INSUFICIENTE(HttpStatus.UNPROCESSABLE_ENTITY, "El saldo disponible no cubre el monto más el GMF de la transferencia.");
+    SALDO_INSUFICIENTE(HttpStatus.UNPROCESSABLE_ENTITY, "El saldo disponible no cubre el monto más el GMF de la transferencia."),
+    // #2 sin doble débito
+    CLAVE_IDEMPOTENCIA_REUTILIZADA(HttpStatus.UNPROCESSABLE_ENTITY, "La clave de idempotencia ya se usó para otra transferencia.");
 
     private final HttpStatus estado;
     private final String mensaje;

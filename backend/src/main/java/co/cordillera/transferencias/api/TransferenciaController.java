@@ -34,13 +34,14 @@ public class TransferenciaController {
 
     // #4.2 POST transferencias
     // #4.2 X-Cliente-Id sin tokens
+    // #2 sin doble débito
     @PostMapping("/transferencias")
-    public Mono<ResponseEntity<TransferenciaRespuesta>> crear(@RequestHeader(value = "X-Cliente-Id", required = false) String idCliente, @Valid @RequestBody CrearTransferenciaSolicitud solicitud) {
+    public Mono<ResponseEntity<TransferenciaRespuesta>> crear(@RequestHeader(value = "X-Cliente-Id", required = false) String idCliente, @RequestHeader(value = "Idempotency-Key", required = false) String claveIdempotencia, @Valid @RequestBody CrearTransferenciaSolicitud solicitud) {
         if (idCliente == null || idCliente.isBlank()) {
             return Mono.error(new ErrorNegocioException(CodigoError.VALIDACION, "Falta la cabecera X-Cliente-Id del cliente autenticado."));
         }
         // #4.2 respuesta 201 campos
-        return servicio.crear(idCliente, solicitud)
+        return servicio.crear(idCliente, solicitud, claveIdempotencia)
                 .map(respuesta -> ResponseEntity.status(HttpStatus.CREATED).body(respuesta));
     }
 

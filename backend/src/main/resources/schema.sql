@@ -32,9 +32,13 @@ CREATE TABLE IF NOT EXISTS transferencia (
     estado              VARCHAR(16) NOT NULL,
     -- #6 UTC servidor, UTC-5 cliente
     fecha_hora_utc      TIMESTAMP   NOT NULL,
+    -- #2 sin doble débito
+    clave_idempotencia  VARCHAR(64),
     id_cliente          VARCHAR(32) NOT NULL,
     -- #4.3 saldo disponible
-    saldo_resultante    BIGINT      NOT NULL
+    saldo_resultante    BIGINT      NOT NULL,
+    -- #2 sin doble débito
+    CONSTRAINT uk_transferencia_idempotencia UNIQUE (id_cliente, clave_idempotencia)
 );
 
 -- #4.2 más reciente primero, tamano máx 50

@@ -45,7 +45,7 @@ class PruebasTopeDiario extends BasePruebas {
     void elDiaAnteriorNoCuenta() {
         insertar(UUID.fromString(CUENTA_TRES), UUID.fromString(CUENTA_UNO), 2_500_000L, LocalDateTime.of(2026, 6, 15, 4, 59, 59), "prueba-frontera-ayer");
 
-        peticionTransferencia(CLIENTE_DOS, CUENTA_TRES, "4001237788", 2_600_000L, "prueba tope día")
+        peticionTransferencia(CLIENTE_DOS, claveNueva(), CUENTA_TRES, "4001237788", 2_600_000L, "prueba tope día")
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody().jsonPath("$.monto").isEqualTo(2600000);
@@ -62,7 +62,7 @@ class PruebasTopeDiario extends BasePruebas {
     void elDiaNuevoCuenta() {
         insertar(UUID.fromString(CUENTA_UNO), UUID.fromString(CUENTA_DOS), 2_100_000L, LocalDateTime.of(2026, 6, 15, 5, 0, 1), "prueba-frontera-hoy");
 
-        peticionTransferencia(CLIENTE_UNO, CUENTA_UNO, "4001239921", 3_000_000L, "prueba tope día")
+        peticionTransferencia(CLIENTE_UNO, claveNueva(), CUENTA_UNO, "4001239921", 3_000_000L, "prueba tope día")
                 .exchange()
                 .expectStatus().isEqualTo(422)
                 .expectBody().jsonPath("$.codigo").isEqualTo("TOPE_DIARIO_EXCEDIDO");
@@ -71,7 +71,7 @@ class PruebasTopeDiario extends BasePruebas {
     // #4.3 tope sin GMF
     private void insertar(UUID origen, UUID destino, long monto, LocalDateTime fechaUtc, String descripcion) {
         long gmf = Gmf.calcular(monto, false);
-        TransferenciaEntidad transferencia = new TransferenciaEntidad(UUID.randomUUID(), origen, destino, monto, gmf, monto + gmf, descripcion, "EXITOSA", fechaUtc, "CLI-PRUEBA", 0L);
+        TransferenciaEntidad transferencia = new TransferenciaEntidad(UUID.randomUUID(), origen, destino, monto, gmf, monto + gmf, descripcion, "EXITOSA", fechaUtc, null, "CLI-PRUEBA", 0L);
         assertThat(escrituraTransferencias.insertar(transferencia).block(Duration.ofSeconds(20))).isNotNull();
     }
 }

@@ -17,7 +17,7 @@ public class EscrituraTransferencias {
 
     // #5.1 débito y crédito atómicos
     public Mono<String> insertar(TransferenciaEntidad transferencia) {
-        DatabaseClient.GenericExecuteSpec peticion = cliente.sql("INSERT INTO transferencia (id, id_cuenta_origen, id_cuenta_destino, monto, gmf, debito_total, descripcion, estado, fecha_hora_utc, id_cliente, saldo_resultante) VALUES (:id, :origen, :destino, :monto, :gmf, :debito, :descripcion, :estado, :fecha, :cliente, :saldo)")
+        DatabaseClient.GenericExecuteSpec peticion = cliente.sql("INSERT INTO transferencia (id, id_cuenta_origen, id_cuenta_destino, monto, gmf, debito_total, descripcion, estado, fecha_hora_utc, clave_idempotencia, id_cliente, saldo_resultante) VALUES (:id, :origen, :destino, :monto, :gmf, :debito, :descripcion, :estado, :fecha, :clave, :cliente, :saldo)")
                 .bind("id", transferencia.id())
                 .bind("origen", transferencia.idCuentaOrigen())
                 .bind("destino", transferencia.idCuentaDestino())
@@ -32,6 +32,11 @@ public class EscrituraTransferencias {
             peticion = peticion.bindNull("descripcion", String.class);
         } else {
             peticion = peticion.bind("descripcion", transferencia.descripcion());
+        }
+        if (transferencia.claveIdempotencia() == null) {
+            peticion = peticion.bindNull("clave", String.class);
+        } else {
+            peticion = peticion.bind("clave", transferencia.claveIdempotencia());
         }
         return peticion.fetch().rowsUpdated().map(filas -> transferencia.id().toString());
     }
