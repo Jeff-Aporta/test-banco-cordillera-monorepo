@@ -3,18 +3,26 @@ package co.cordillera.transferencias.dominio;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.reactive.TransactionalOperator;
 
+import co.cordillera.transferencias.api.CrearTransferenciaSolicitud;
 import co.cordillera.transferencias.api.CuentaResumen;
 import co.cordillera.transferencias.api.HistorialRespuesta;
 import co.cordillera.transferencias.api.TransferenciaHistorial;
+import co.cordillera.transferencias.api.TransferenciaRespuesta;
 import co.cordillera.transferencias.persistencia.CuentaEntidad;
 import co.cordillera.transferencias.persistencia.CuentaRepositorio;
+import co.cordillera.transferencias.persistencia.EscrituraCuentas;
+import co.cordillera.transferencias.persistencia.EscrituraTransferencias;
 import co.cordillera.transferencias.persistencia.SemillaDatos;
 import co.cordillera.transferencias.persistencia.TransferenciaEntidad;
 import co.cordillera.transferencias.persistencia.TransferenciaRepositorio;
@@ -26,15 +34,51 @@ public class ServicioTransferencias {
 
     private final CuentaRepositorio cuentas;
     private final TransferenciaRepositorio transferencias;
+    private final EscrituraCuentas escritura;
+    private final EscrituraTransferencias escrituraTransferencias;
+    private final TransactionalOperator transaccional;
     private final CalendarioColombia calendario;
     // #4.1 cuentas iniciales
     private final SemillaDatos semilla;
 
-    public ServicioTransferencias(CuentaRepositorio cuentas, TransferenciaRepositorio transferencias, CalendarioColombia calendario, SemillaDatos semilla) {
+    public ServicioTransferencias(CuentaRepositorio cuentas, TransferenciaRepositorio transferencias, EscrituraCuentas escritura, EscrituraTransferencias escrituraTransferencias, TransactionalOperator transaccional, CalendarioColombia calendario, SemillaDatos semilla) {
         this.cuentas = cuentas;
         this.transferencias = transferencias;
+        this.escritura = escritura;
+        this.escrituraTransferencias = escrituraTransferencias;
+        this.transaccional = transaccional;
         this.calendario = calendario;
         this.semilla = semilla;
+    }
+
+    // #4.2 POST transferencias
+    public Mono<TransferenciaRespuesta> crear(String idCliente, CrearTransferenciaSolicitud solicitud) {
+        return semilla.esperandoListo()
+                .then(Mono.defer(() -> {
+                    long monto = solicitud.monto();
+                    return cuentas.findById(solicitud.idCuentaOrigen())
+                            // #4.2 X-Cliente-Id, sin tokens
+                            .filter(cuenta -> cuenta.idCliente().equals(idCliente))
+                            // #4.2 404 CUENTA_NO_ENCONTRADA
+                            .switchIfEmpty(Mono.error(new ErrorNegocioException(CodigoError.CUENTA_NO_ENCONTRADA)))
+                            .flatMap(origen -> {
+                                if (origen.numero().equals(solicitud.numeroCuentaDestino())) {
+                                    // #4.2 422 MISMA_CUENTA
+                                    return Mono.error(new ErrorNegocioException(CodigoError.MISMA_CUENTA));
+                                }
+                                return cuentas.findByNumero(solicitud.numeroCuentaDestino())
+                                        // #4.2 422 CUENTA_DESTINO_INEXISTENTE
+                                        .switchIfEmpty(Mono.error(new ErrorNegocioException(CodigoError.CUENTA_DESTINO_INEXISTENTE)))
+                                        .flatMap(destino -> {
+                                            // #4.1 monto máximo 3.000.000
+                                            // #4.1 monto mínimo 1.000
+                                            if (monto < ParametrosProducto.MONTO_MINIMO || monto > ParametrosProducto.MONTO_MAXIMO) {
+                                                return Mono.error(new ErrorNegocioException(CodigoError.MONTO_FUERA_DE_RANGO));
+                                            }
+                                            return ejecutarTransferencia(idCliente, solicitud, origen, destino);
+                                        });
+                            });
+                }));
     }
 
     // #4.2 GET historial
@@ -74,5 +118,60 @@ public class ServicioTransferencias {
                     CuentaResumen resumen = new CuentaResumen(cuenta.id().toString(), Enmascarado.enmascarar(cuenta.numero()), cuenta.saldoDisponible(), cuenta.exentaGmf(), cupo);
                     return new HistorialRespuesta(resumen, historial, pagina, tamano, total);
                 });
+    }
+
+    private Mono<TransferenciaRespuesta> ejecutarTransferencia(String idCliente, CrearTransferenciaSolicitud solicitud, CuentaEntidad origen, CuentaEntidad destino) {
+        // #4.1 l.30 no reintentar POST
+        return transaccional.transactional(Mono.defer(() -> procesarNueva(idCliente, solicitud, origen, destino)));
+    }
+
+    private Mono<TransferenciaRespuesta> procesarNueva(String idCliente, CrearTransferenciaSolicitud solicitud, CuentaEntidad origen, CuentaEntidad destino) {
+        long monto = solicitud.monto();
+        // #6 saldo nunca negativo
+        return escritura.bloquearPorIds(origen.id(), destino.id())
+                .flatMap(bloqueadas -> {
+                    CuentaEntidad origenBloqueado = buscar(bloqueadas, origen.id());
+                    CuentaEntidad destinoBloqueado = buscar(bloqueadas, destino.id());
+                    if (origenBloqueado == null || destinoBloqueado == null) {
+                        return Mono.error(new ErrorNegocioException(CodigoError.CUENTA_NO_ENCONTRADA));
+                    }
+                    // #4.3 débito total
+                    long gmf = Gmf.calcular(monto, origenBloqueado.exentaGmf());
+                    long debito = monto + gmf;
+                    Instant ahora = calendario.ahora();
+                    // #4.2 422 SALDO_INSUFICIENTE
+                    if (origenBloqueado.saldoDisponible() < debito) {
+                        return Mono.error(new ErrorNegocioException(CodigoError.SALDO_INSUFICIENTE));
+                    }
+                    // #5.1 débito y crédito atómicos
+                    return escritura.debitar(origenBloqueado.id(), debito)
+                            .flatMap(filasDebito -> {
+                                if (filasDebito != 1L) {
+                                    return Mono.error(new ErrorNegocioException(CodigoError.SALDO_INSUFICIENTE));
+                                }
+                                return escritura.creditar(destinoBloqueado.id(), monto)
+                                        .then(Mono.defer(() -> registrarTransferencia(idCliente, solicitud, origenBloqueado, destinoBloqueado, monto, gmf, debito, ahora)));
+                            });
+                });
+    }
+
+    private Mono<TransferenciaRespuesta> registrarTransferencia(String idCliente, CrearTransferenciaSolicitud solicitud, CuentaEntidad origen, CuentaEntidad destino, long monto, long gmf, long debito, Instant ahora) {
+        // #4.2 estado EXITOSA/RECHAZADA
+        // #6 UTC servidor, UTC-5 cliente
+        TransferenciaEntidad nueva = new TransferenciaEntidad(UUID.randomUUID(), origen.id(), destino.id(), monto, gmf, debito, normalizar(solicitud.descripcion()), "EXITOSA", LocalDateTime.ofInstant(ahora, ZoneOffset.UTC).truncatedTo(ChronoUnit.MILLIS), idCliente, origen.saldoDisponible() - debito);
+        return escrituraTransferencias.insertar(nueva)
+                .map(id -> new TransferenciaRespuesta(id, nueva.estado(), nueva.monto(), nueva.gmf(), nueva.debitoTotal(), nueva.saldoResultado(), Enmascarado.enmascarar(destino.numero()), calendario.formatear(nueva.fechaHoraUtc())));
+    }
+
+    private static CuentaEntidad buscar(List<CuentaEntidad> cuentas, UUID id) {
+        return cuentas.stream()
+                .filter(cuenta -> cuenta.id().equals(id))
+                .findFirst()
+                .orElse(null);
+    }
+
+    // #4.1 descripción hasta 40
+    private static String normalizar(String descripcion) {
+        return descripcion == null || descripcion.isBlank() ? null : descripcion.trim();
     }
 }

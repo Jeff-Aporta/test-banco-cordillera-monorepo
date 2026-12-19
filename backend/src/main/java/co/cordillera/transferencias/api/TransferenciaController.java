@@ -3,8 +3,12 @@ package co.cordillera.transferencias.api;
 
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -14,6 +18,7 @@ import co.cordillera.transferencias.dominio.CodigoError;
 import co.cordillera.transferencias.dominio.ErrorNegocioException;
 import co.cordillera.transferencias.dominio.ParametrosProducto;
 import co.cordillera.transferencias.dominio.ServicioTransferencias;
+import jakarta.validation.Valid;
 import reactor.core.publisher.Mono;
 
 // #5.1 2 endpoints, 2 entidades
@@ -25,6 +30,18 @@ public class TransferenciaController {
 
     public TransferenciaController(ServicioTransferencias servicio) {
         this.servicio = servicio;
+    }
+
+    // #4.2 POST transferencias
+    // #4.2 X-Cliente-Id sin tokens
+    @PostMapping("/transferencias")
+    public Mono<ResponseEntity<TransferenciaRespuesta>> crear(@RequestHeader(value = "X-Cliente-Id", required = false) String idCliente, @Valid @RequestBody CrearTransferenciaSolicitud solicitud) {
+        if (idCliente == null || idCliente.isBlank()) {
+            return Mono.error(new ErrorNegocioException(CodigoError.VALIDACION, "Falta la cabecera X-Cliente-Id del cliente autenticado."));
+        }
+        // #4.2 respuesta 201 campos
+        return servicio.crear(idCliente, solicitud)
+                .map(respuesta -> ResponseEntity.status(HttpStatus.CREATED).body(respuesta));
     }
 
     // #4.2 GET historial

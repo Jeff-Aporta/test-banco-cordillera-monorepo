@@ -1,6 +1,8 @@
 package co.cordillera.transferencias.soporte;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,7 +18,15 @@ public abstract class BasePruebas {
 
     protected static final String CUENTA_UNO = "7f1c2a90-0001-4a10-9d00-000000000001";
 
+    protected static final String CUENTA_DOS = "7f1c2a90-0002-4a10-9d00-000000000002";
+
+    protected static final String CUENTA_TRES = "7f1c2a90-0003-4a10-9d00-000000000003";
+
+    protected static final String CUENTA_CINCO = "7f1c2a90-0005-4a10-9d00-000000000005";
+
     protected static final String CLIENTE_UNO = "CLI-1001";
+
+    protected static final String CLIENTE_CUATRO = "CLI-4004";
 
     @Autowired
     protected WebTestClient webTestClient;
@@ -32,6 +42,26 @@ public abstract class BasePruebas {
         semilla.esperandoListo()
                 .then(reinicio.reiniciar())
                 .block(Duration.ofSeconds(20));
+    }
+
+    protected WebTestClient.RequestHeadersSpec<?> peticionTransferencia(String idCliente, String idCuentaOrigen, String numeroCuentaDestino, long monto, String descripcion) {
+        WebTestClient.RequestBodySpec peticion = webTestClient.post()
+                .uri("/api/v1/transferencias")
+                .header("X-Cliente-Id", idCliente);
+        Map<String, Object> cuerpo = new LinkedHashMap<>();
+        cuerpo.put("idCuentaOrigen", idCuentaOrigen);
+        cuerpo.put("numeroCuentaDestino", numeroCuentaDestino);
+        cuerpo.put("monto", monto);
+        cuerpo.put("descripcion", descripcion);
+        return peticion.bodyValue(cuerpo);
+    }
+
+    protected WebTestClient.RequestHeadersSpec<?> peticionCruda(String idCliente, String cuerpoJson) {
+        return webTestClient.post()
+                .uri("/api/v1/transferencias")
+                .header("X-Cliente-Id", idCliente)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .bodyValue(cuerpoJson);
     }
 
     protected WebTestClient.RequestHeadersSpec<?> peticionHistorial(String idCliente, String idCuenta, String consulta) {

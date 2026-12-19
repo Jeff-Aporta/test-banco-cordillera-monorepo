@@ -3,10 +3,12 @@ package co.cordillera.transferencias.api;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebInputException;
 
@@ -28,9 +30,27 @@ public class ManejadorErrores {
         return Mono.just(ResponseEntity.status(codigo.getEstado()).body(new ErrorRespuesta(codigo.name(), error.getMessage())));
     }
 
+    // #4.2 400 VALIDACION
+    @ExceptionHandler(WebExchangeBindException.class)
+    public Mono<ResponseEntity<ErrorRespuesta>> errorValidacion(WebExchangeBindException error) {
+        String mensaje = error.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(campo -> campo.getDefaultMessage())
+                .orElse(CodigoError.VALIDACION.getMensaje());
+        log.warn("Error de validación: {}", mensaje);
+        return respuestaDeValidacion(mensaje);
+    }
+
     // #4.2 destino 10 dígitos
     @ExceptionHandler(ServerWebInputException.class)
     public Mono<ResponseEntity<ErrorRespuesta>> errorEntrada(ServerWebInputException error) {
+        log.warn("Error de formato en la solicitud: {}", error.getClass().getSimpleName());
+        return respuestaDeEntrada(error);
+    }
+
+    // #4.2 montos enteros
+    @ExceptionHandler(DecodingException.class)
+    public Mono<ResponseEntity<ErrorRespuesta>> errorDecodificacion(DecodingException error) {
         log.warn("Error de formato en la solicitud: {}", error.getClass().getSimpleName());
         return respuestaDeEntrada(error);
     }
