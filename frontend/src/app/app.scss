@@ -1,0 +1,37 @@
+// #6 WCAG 2.2 AA Chrome Edge Firefox 360 px
+.saltar {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: #ffffff;
+  color: #175cd3;
+  padding: 0.6rem 1rem;
+  z-index: 10;
+  border-radius: 0 0 6px 0;
+}
+
+// #6 WCAG 2.2 AA
+.saltar:focus {
+  left: 0;
+}
+
+// #6 desde 360 px
+.cabecera {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 0.5rem;
+}
+
+// #2 canal digital
+.marca {
+  font-weight: 700;
+  color: #101828;
+}
+
+// #5.2 pantalla saldo cupo historial
+.titulo {
+  color: #475467;
+}

@@ -1,0 +1,19 @@
+# Notas locales del equipo (no se versiona)
+*.local.txt
+
+# Compilados y artefactos
+target/
+node_modules/
+dist/
+.angular/
+test-results/
+playwright-report/
+blob-report/
+
+# Metadatos de IDE y del entorno
+.idea/
+*.iml
+.vscode/
+
+# Logs y temporales
+*.log

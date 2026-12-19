@@ -1,0 +1,44 @@
+# #4.2 gateway 10 s, 504
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: transferencias
+  r2dbc:
+    url: r2dbc:h2:mem:///transferencias;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+    # #4.2 PostgreSQL 15, pool 20
+    pool:
+      enabled: true
+      initial-size: 10
+      # #6 p95 POST 300 ms, GET 200 ms
+      max-size: 50
+      max-idle-time: 30m
+      max-life-time: 30m
+      max-create-connection-time: 30s
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+  sql:
+    init:
+      mode: never
+
+# #6 datos personales protegidos
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      # #6 datos personales protegidos
+      show-details: never
+
+# #6 datos personales protegidos
+logging:
+  level:
+    root: INFO
+    co.cordillera.transferencias: INFO
