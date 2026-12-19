@@ -1,0 +1,2231 @@
+{
+  "info": {
+    "_postman_id": "7c1f4b28-0d4a-4c5e-9f31-5b7a2e6d9c41",
+    "name": "Banco Cordillera - reto de transferencias",
+    "description": "Colección de pruebas manuales del API de transferencias del Banco Cordillera.\n\nRecorre, en orden, las cuatro respuestas posibles de cada endpoint del reto: el camino feliz y los errores de formato (400 VALIDACION), las reglas de negocio (404 y 422), el tope diario, la idempotencia y el saldo exacto.\n\nCada petición trae pm.test que comprueban el estado HTTP, el código de error y los valores clave (gmf, debitoTotal, saldoDisponible, cupo, totalElementos y los números enmascarados).\n\nIMPORTANTE: los valores esperados suponen el backend recién arrancado (la base de datos vive en memoria). Para repetir el recorrido completo hay que reiniciar el backend.\n\nVer LEEME.md en esta carpeta para el paso a paso.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Cabecera Idempotency-Key: clave nueva en cada petición,",
+          "// salvo en las peticiones de idempotencia (carpeta 06), que usan la clave fija.",
+          "if (pm.request.method === 'POST') {",
+          "  const esIdempotencia = /idempotencia/i.test(pm.info.requestName);",
+          "  const clave = esIdempotencia",
+          "    ? pm.variables.replaceIn('{{claveIdempotencia}}')",
+          "    : pm.variables.replaceIn('{{$guid}}');",
+          "  pm.request.headers.upsert({ key: 'Idempotency-Key', value: clave });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "clienteId",
+      "value": "CLI-1001",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC1Id",
+      "value": "7f1c2a90-0001-4a10-9d00-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC2Id",
+      "value": "7f1c2a90-0002-4a10-9d00-000000000002",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC3Id",
+      "value": "7f1c2a90-0003-4a10-9d00-000000000003",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC4Id",
+      "value": "7f1c2a90-0004-4a10-9d00-000000000004",
+      "type": "string"
+    },
+    {
+      "key": "cuentaC5Id",
+      "value": "7f1c2a90-0005-4a10-9d00-000000000005",
+      "type": "string"
+    },
+    {
+      "key": "numeroC1",
+      "value": "4001237788",
+      "type": "string"
+    },
+    {
+      "key": "numeroC2",
+      "value": "4001239921",
+      "type": "string"
+    },
+    {
+      "key": "numeroC3",
+      "value": "4005550143",
+      "type": "string"
+    },
+    {
+      "key": "numeroC4",
+      "value": "4007781200",
+      "type": "string"
+    },
+    {
+      "key": "numeroC5",
+      "value": "4009904417",
+      "type": "string"
+    },
+    {
+      "key": "claveIdempotencia",
+      "value": "aaaaaaaa-1111-4111-8111-111111111111",
+      "type": "string"
+    },
+    {
+      "key": "descripcion",
+      "value": "Arriendo diciembre",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Salud",
+      "description": "Comprueba que el backend está arriba antes de probar nada: si health no responde, todas las pruebas siguientes fallen sin objetivo.",
+      "item": [
+        {
+          "name": "00.1 GET /actuator/health responde 200 y estado UP",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "QUÉ prueba: el endpoint de salud responde 200 y el estado es UP.\nPOR QUÉ: la base vive en memoria; si el servicio no está arriba no hay datos que probar. Es el primer control de todo el recorrido."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('00.1 el servicio responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('00.1 el estado del servicio es UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "00.2 GET /actuator/info responde 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "QUÉ prueba: el endpoint de información del actuator responde 200 con un cuerpo JSON.\nPOR QUÉ: el enunciado expone health e info; si info no existiera el tablero de despliegue quedaría sin metadatos."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('00.2 el endpoint de información responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('00.2 la respuesta es un objeto JSON', function () { pm.expect(pm.response.json()).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Historial inicial",
+      "description": "Primera lectura del historial de la cuenta 4001237788 (CLI-1001) con los datos de fábrica: 60 transferencias históricas, saldo 2.500.000 y tope diario de 5.000.000.",
+      "item": [
+        {
+          "name": "01.1 GET historial c1 (pagina 0, tamano 20) devuelve 60 elementos, saldo 2500000 y cupo 5000000",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: el historial de la cuenta 4001237788 responde 200, trae 60 elementos en páginas de 20, la cuenta aparece enmascarada como XXXXXX7788, el saldo es 2500000 y el cupo diario disponible es 5000000.\nPOR QUÉ: son los datos de fábrica de la sección 4.1 del enunciado. Si el saldo o el cupo no son esos, la base no se cargó bien y todas las pruebas de saldo que siguen darían cifras equivocadas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.1 el historial responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('01.1 la cuenta viene enmascarada con saldo 2500000 y cupo 5000000', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.cuenta.id).to.eql('7f1c2a90-0001-4a10-9d00-000000000001');",
+                  "  pm.expect(j.cuenta.numero).to.eql('XXXXXX7788');",
+                  "  pm.expect(j.cuenta.saldoDisponible).to.eql(2500000);",
+                  "  pm.expect(j.cuenta.exentaGmf).to.eql(false);",
+                  "  pm.expect(j.cuenta.cupoDiarioDisponible).to.eql(5000000);",
+                  "});",
+                  "pm.test('01.1 la paginación trae 60 elementos en páginas de 20', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.totalElementos).to.eql(60);",
+                  "  pm.expect(j.pagina).to.eql(0);",
+                  "  pm.expect(j.tamano).to.eql(20);",
+                  "  pm.expect(j.transferencias).to.have.lengthOf(20);",
+                  "});",
+                  "pm.test('01.1 las filas van de la más reciente a la más antigua y el GMF está calculado', function () {",
+                  "  const j = pm.response.json();",
+                  "  j.transferencias.forEach(function (t) {",
+                  "    pm.expect(t.estado).to.eql('EXITOSA');",
+                  "    pm.expect(t.debitoTotal).to.eql(t.monto + t.gmf);",
+                  "    pm.expect(t.cuentaDestino).to.match(/^XXXXXX\\d{4}$/);",
+                  "  });",
+                  "  const fechas = j.transferencias.map(function (t) { return Date.parse(t.fechaHora); });",
+                  "  for (let i = 1; i < fechas.length; i++) { pm.expect(fechas[i - 1]).to.be.at.least(fechas[i]); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.2 GET historial c1 pagina 2 devuelve los 20 elementos de la tercera página",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=2&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "2"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: con pagina=2 el historial sigue respondiendo 200, con totalElementos 60 y 20 filas.\nPOR QUÉ: 60 elementos en páginas de 20 son tres páginas (0, 1 y 2). La tercera debe existir y estar completa: si la paginación se calculara mal, la página 2 saldría vacía o con filas repetidas."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.2 la página 2 responde 200 con 20 elementos', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.pagina).to.eql(2);",
+                  "  pm.expect(j.tamano).to.eql(20);",
+                  "  pm.expect(j.totalElementos).to.eql(60);",
+                  "  pm.expect(j.transferencias).to.have.lengthOf(20);",
+                  "});",
+                  "pm.test('01.2 las filas de la página 2 son más antiguas que las de la página 1', function () {",
+                  "  const j = pm.response.json();",
+                  "  const primera = Date.parse(j.transferencias[0].fechaHora);",
+                  "  const ultima = Date.parse(j.transferencias[j.transferencias.length - 1].fechaHora);",
+                  "  pm.expect(primera).to.be.at.least(ultima);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.3 GET historial c1 tamano 50 devuelve los 50 elementos (máximo permitido)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=0&tamano=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: con tamano=50 el historial responde 200, con tamano 50 y 50 filas.\nPOR QUÉ: el contrato dice que el tamaño máximo de página es 50. El límite exacto debe aceptarse; el siguiente caso comprueba que 51 se rechaza."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.3 el tamaño máximo de página se acepta', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.tamano).to.eql(50);",
+                  "  pm.expect(j.totalElementos).to.eql(60);",
+                  "  pm.expect(j.transferencias).to.have.lengthOf(50);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.4 GET historial c1 tamano 51 responde 400 VALIDACION",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=0&tamano=51",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "51"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: con tamano=51 el historial responde 400 con codigo VALIDACION.\nPOR QUÉ: el tamaño máximo de página es 50 según el enunciado. El servidor debe rechazar el exceso con el código de validación, no con un error genérico ni con un 500."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.4 el tamaño de página mayor que 50 se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('01.4 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.5 GET historial c1 pagina -1 responde 400 VALIDACION",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=-1&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "-1"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: con pagina=-1 el historial responde 400 con codigo VALIDACION.\nPOR QUÉ: una página negativa no tiene sentido y si se aceptara el servidor calcularía un desplazamiento negativo. El contrato lo trata como formato inválido."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.5 la página negativa se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('01.5 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.6 GET historial c3 con X-Cliente-Id CLI-1001 responde 404 CUENTA_NO_ENCONTRADA",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC3Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC3Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: la cuenta 4005550143 pertenece a CLI-2002; pedida con X-Cliente-Id CLI-1001 responde 404 con codigo CUENTA_NO_ENCONTRADA.\nPOR QUÉ: el historial es información de una cuenta: si el servicio lo entregara a otro cliente, cualquier usuario vería los movimientos de otra persona. Por eso el 404 se usa en lugar del 403."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.6 la cuenta de otro cliente responde 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('01.6 el código de error es CUENTA_NO_ENCONTRADA', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('CUENTA_NO_ENCONTRADA');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01.7 GET historial c1 sin X-Cliente-Id responde 400 VALIDACION",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: la misma petición sin la cabecera X-Cliente-Id responde 400 con codigo VALIDACION.\nPOR QUÉ: el gateway es quien autentica y pone esa cabecera. Si el servicio aceptara la petición sin ella, un cliente anónimo podría ver y mover dinero."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('01.7 sin X-Cliente-Id la petición se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('01.7 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Transferencia exitosa",
+      "description": "El camino feliz y sus consecuencias: la transferencia del ejemplo del enunciado (850000) y lo que deja en las dos cuentas.",
+      "item": [
+        {
+          "name": "02.1 POST c1 -> c2 850000 responde 201 con GMF 3400 y saldo 1646600",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 850000 desde la 4001237788 a la 4001239921 responde 201 con estado EXITOSA, gmf 3400, debitoTotal 853400, saldoDisponible 1646600 y cuentaDestino XXXXXX9921.\nPOR QUÉ: es el ejemplo literal del enunciado (sección 4.2). El GMF es el 4 por mil (850000 x 0,004 = 3400) y se debita junto con el monto, por eso el saldo baja 853400 y no 850000. El número de la cuenta destino debe salir enmascarado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 850000,\n  \"descripcion\": \"Arriendo diciembre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('02.1 la transferencia se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('02.1 el GMF es 3400 y el débito total 853400', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(850000);",
+                  "  pm.expect(j.gmf).to.eql(3400);",
+                  "  pm.expect(j.debitoTotal).to.eql(853400);",
+                  "  pm.expect(j.saldoDisponible).to.eql(1646600);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX9921');",
+                  "});",
+                  "pm.test('02.1 la respuesta trae identificador y fecha con la hora de Colombia', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.id.length).to.be.above(0);",
+                  "  pm.expect(j.fechaHora).to.match(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?-05:00$/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.2 GET historial c2 muestra el saldo 1650000 (el crédito llegó)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC2Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC2Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: el historial de la 4001239921 responde 200 con saldo 1650000 y exentaGmf true.\nPOR QUÉ: 800000 + 850000 = 1650000. El crédito a la cuenta destino es la prueba de que el débito y el crédito son atómicos: si el saldo de la destino no hubiera subido, el dinero se habría perdido. Ojo: el historial solo lista las transferencias SALIDAS de la cuenta, así que aquí totalElementos es 0 (todavía no salió dinero de esa cuenta)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('02.2 el historial de la cuenta destino responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('02.2 el crédito llegó: saldo 1650000 y cuenta exenta de GMF', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.cuenta.numero).to.eql('XXXXXX9921');",
+                  "  pm.expect(j.cuenta.saldoDisponible).to.eql(1650000);",
+                  "  pm.expect(j.cuenta.exentaGmf).to.eql(true);",
+                  "});",
+                  "pm.test('02.2 el historial solo lista las transferencias salidas de la cuenta', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.totalElementos).to.eql(0);",
+                  "  pm.expect(j.transferencias).to.have.lengthOf(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.3 GET historial c1 muestra el cupo diario 4150000",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC1Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC1Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: el historial de la 4001237788 responde 200 con cupoDiarioDisponible 4150000, saldo 1646600 y 61 elementos.\nPOR QUÉ: el tope diario es 5.000.000 y el GMF no cuenta para el tope: solo se descuentan los montos enviados, 5.000.000 - 850.000 = 4.150.000. Los 61 elementos son las 60 históricas más la transferencia recién hecha."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('02.3 el historial de la cuenta origen responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('02.3 el cupo diario bajó a 4150000 y el saldo a 1646600', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.cuenta.cupoDiarioDisponible).to.eql(4150000);",
+                  "  pm.expect(j.cuenta.saldoDisponible).to.eql(1646600);",
+                  "});",
+                  "pm.test('02.3 la transferencia nueva es la primera fila del historial', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.totalElementos).to.eql(61);",
+                  "  pm.expect(j.transferencias[0].monto).to.eql(850000);",
+                  "  pm.expect(j.transferencias[0].gmf).to.eql(3400);",
+                  "  pm.expect(j.transferencias[0].debitoTotal).to.eql(853400);",
+                  "  pm.expect(j.transferencias[0].cuentaDestino).to.eql('XXXXXX9921');",
+                  "  pm.expect(j.transferencias[0].descripcion).to.eql('Arriendo diciembre');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.4 POST c2 -> c1 100000 desde una cuenta exenta responde 201 con GMF 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 100000 desde la 4001239921 (cuenta exenta de GMF) responde 201 con gmf 0, debitoTotal 100000, saldoDisponible 1550000 y cuentaDestino XXXXXX7788.\nPOR QUÉ: la 4001239921 está marcada como exenta de GMF, así que sus débitos no pagan gravamen: el débito es exactamente el monto. El saldo baja de 1650000 a 1550000, lo que además comprueba que el saldo que se devuelve es el de la cuenta origen.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC2Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 100000,\n  \"descripcion\": \"Abono sin GMF\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('02.4 la transferencia desde la cuenta exenta se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('02.4 el GMF es 0 y el débito es solo el monto', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(100000);",
+                  "  pm.expect(j.gmf).to.eql(0);",
+                  "  pm.expect(j.debitoTotal).to.eql(100000);",
+                  "  pm.expect(j.saldoDisponible).to.eql(1550000);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX7788');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02.5 POST c1 -> c2 1000 sin descripcion responde 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 1000 sin el campo descripcion responde 201 con gmf 4, debitoTotal 1004 y saldoDisponible 1745596.\nPOR QUÉ: la descripción es opcional (el contrato solo limita su longitud). El GMF de 1000 es 4 pesos (4 por mil) y el saldo baja de 1746600 a 1745596: sirve además de control para los saldos que se comprueban más adelante.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('02.5 la transferencia sin descripción se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('02.5 el GMF de 1000 es 4 y el saldo queda en 1745596', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(1000);",
+                  "  pm.expect(j.gmf).to.eql(4);",
+                  "  pm.expect(j.debitoTotal).to.eql(1004);",
+                  "  pm.expect(j.saldoDisponible).to.eql(1745596);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX9921');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Errores 400 VALIDACION",
+      "description": "Formato inválido de la solicitud. Todos estos casos deben responder 400 con el código VALIDACION, antes de mirar cuentas y saldos.",
+      "item": [
+        {
+          "name": "03.1 POST con destino de 9 digitos responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un número de cuenta destino de 9 dígitos responde 400 con codigo VALIDACION.\nPOR QUÉ: el contrato exige exactamente 10 dígitos. Un destino mal formado no puede buscarse en la base, así que el error es de formato (400) y no de regla de negocio (422).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"400123992\",\n  \"monto\": 50000,\n  \"descripcion\": \"Destino incompleto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.1 el destino de 9 dígitos se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.1 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.2 POST con destino con letras responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un número de cuenta destino con letras responde 400 con codigo VALIDACION.\nPOR QUÉ: la cuenta se busca por un número de 10 dígitos; con letras el formato se rompe y el error correcto es de validación.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"40012399AB\",\n  \"monto\": 50000,\n  \"descripcion\": \"Destino con letras\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.2 el destino con letras se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.2 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.3 POST con monto 1500.5 responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un monto con decimales (1500.5) responde 400 con codigo VALIDACION.\nPOR QUÉ: los montos son pesos enteros. Si el servidor truncara el decimal aceptaría mover 1500 cuando el cliente pidió 1500,5: por eso el decimal se rechaza y no se redondea en silencio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 1500.5,\n  \"descripcion\": \"Monto decimal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.3 el monto decimal se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.3 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.4 POST con el monto 1500 como texto responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: el monto enviado como texto (\"1500\") responde 400 con codigo VALIDACION.\nPOR QUÉ: un monto en texto es un dato mal formado. El servidor solo acepta el entero JSON: convertirlo por su cuenta escondería un error del cliente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": \"1500\",\n  \"descripcion\": \"Monto en texto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.4 el monto en texto se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.4 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.5 POST con descripcion de 41 caracteres responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una descripción de 41 caracteres responde 400 con codigo VALIDACION.\nPOR QUÉ: la descripción admite máximo 40 caracteres. Con 41 hay que rechazar; con 40 (el caso 02.1) hay que aceptar. Los dos extremos delimitan la regla.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 50000,\n  \"descripcion\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.5 la descripción de 41 caracteres se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.5 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.6 POST con el JSON mal formado responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un cuerpo JSON cortado a la mitad responde 400 con codigo VALIDACION.\nPOR QUÉ: un cuerpo que ni siquiera se puede leer no puede convertirse en una transferencia. El servidor debe responder 400 con el código del contrato, no 500 ni una pantalla de error.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.6 el JSON mal formado se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.6 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03.7 POST sin X-Cliente-Id responde 400 VALIDACION",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la misma transferencia sin la cabecera X-Cliente-Id responde 400 con codigo VALIDACION.\nPOR QUÉ: sin esa cabecera no se sabe de qué cuenta se debita. El gateway es quien la pone: si el servicio aceptara la petición sin ella, cualquiera podría mover dinero desde la cuenta de otro.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 50000,\n  \"descripcion\": \"Sin cabecera de cliente\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('03.7 sin X-Cliente-Id la transferencia se rechaza con 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('03.7 el código de error es VALIDACION', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('VALIDACION');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Errores 404 y 422 de reglas",
+      "description": "Las reglas de negocio del contrato: cada respuesta posible de la tabla de la sección 4.2 (404 CUENTA_NO_ENCONTRADA, 422 MISMA_CUENTA, CUENTA_DESTINO_INEXISTENTE, MONTO_FUERA_DE_RANGO y SALDO_INSUFICIENTE) más el límite válido del monto.",
+      "item": [
+        {
+          "name": "04.1 POST desde la cuenta de otro cliente responde 404 CUENTA_NO_ENCONTRADA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la cuenta 4005550143 es de CLI-2002; al usarla como origen con X-Cliente-Id CLI-1001 responde 404 con codigo CUENTA_NO_ENCONTRADA.\nPOR QUÉ: la cuenta origen debe ser del cliente autenticado. El servicio responde 404 y no 403 a propósito: confirmar que una cuenta ajena existe ya sería filtrar información.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC3Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 50000,\n  \"descripcion\": \"Cuenta ajena\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.1 la cuenta de otro cliente responde 404', function () { pm.response.to.have.status(404); });",
+                  "pm.test('04.1 el código de error es CUENTA_NO_ENCONTRADA', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('CUENTA_NO_ENCONTRADA');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.2 POST con destino igual al origen responde 422 MISMA_CUENTA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: transferir a la misma cuenta de origen responde 422 con codigo MISMA_CUENTA.\nPOR QUÉ: es una regla de negocio, no un formato mal escrito: los datos son válidos pero la operación no tiene sentido. Por eso el estado es 422 y no 400.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 50000,\n  \"descripcion\": \"A la misma cuenta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.2 la misma cuenta responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('04.2 el código de error es MISMA_CUENTA', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('MISMA_CUENTA');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.3 POST a un destino inexistente 4000000000 responde 422 CUENTA_DESTINO_INEXISTENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un destino de 10 dígitos que no existe en el banco responde 422 con codigo CUENTA_DESTINO_INEXISTENTE.\nPOR QUÉ: el formato es válido (10 dígitos), pero la cuenta no está en el banco. El enunciado lo distingue de VALIDACION: aquí el error es de negocio, 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4000000000\",\n  \"monto\": 50000,\n  \"descripcion\": \"Destino inexistente\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.3 el destino inexistente responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('04.3 el código de error es CUENTA_DESTINO_INEXISTENTE', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('CUENTA_DESTINO_INEXISTENTE');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.4 POST con monto 999 responde 422 MONTO_FUERA_DE_RANGO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un monto de 999 (por debajo del mínimo de 1000) responde 422 con codigo MONTO_FUERA_DE_RANGO.\nPOR QUÉ: el mínimo por operación es 1000 pesos. El caso siguiente comprueba que 3000001 (el máximo es 3000000) también se rechaza: los dos extremos de la regla.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 999,\n  \"descripcion\": \"Monto bajo el mínimo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.4 el monto por debajo del mínimo responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('04.4 el código de error es MONTO_FUERA_DE_RANGO', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('MONTO_FUERA_DE_RANGO');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.5 POST con monto 3000001 responde 422 MONTO_FUERA_DE_RANGO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: un monto de 3000001 (el máximo es 3000000) responde 422 con codigo MONTO_FUERA_DE_RANGO.\nPOR QUÉ: el tope del producto es 3.000.000 por operación. Un peso por encima ya es una operación no permitida.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 3000001,\n  \"descripcion\": \"Monto sobre el máximo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.5 el monto por encima del máximo responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('04.5 el código de error es MONTO_FUERA_DE_RANGO', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('MONTO_FUERA_DE_RANGO');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.6 POST con monto 1000 (limite valido) responde 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: el monto mínimo válido, 1000, responde 201 con gmf 4, debitoTotal 1004 y saldoDisponible 1744592.\nPOR QUÉ: el límite exacto debe aceptarse: si el servidor rechazara 1000, la regla del mínimo estaría mal. El saldo que se devuelve (1745592 menos 1004) también comprueba que el débito del GMF se descuenta del saldo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 1000,\n  \"descripcion\": \"Monto en el limite\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.6 el monto en el límite inferior se acepta con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('04.6 el GMF es 4 y el saldo queda en 1744592', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(1000);",
+                  "  pm.expect(j.gmf).to.eql(4);",
+                  "  pm.expect(j.debitoTotal).to.eql(1004);",
+                  "  pm.expect(j.saldoDisponible).to.eql(1744592);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04.7 POST desde c4 sin saldo responde 422 SALDO_INSUFICIENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-3003",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la cuenta 4007781200 (CLI-3003) tiene saldo 0; una transferencia de 1000 desde ella responde 422 con codigo SALDO_INSUFICIENTE.\nPOR QUÉ: es la regla que protege el dinero: el saldo disponible debe cubrir el monto más el GMF (1000 + 4). Con saldo 0 no hay nada que debitar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC4Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 1000,\n  \"descripcion\": \"Sin saldo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('04.7 la cuenta sin saldo responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('04.7 el código de error es SALDO_INSUFICIENTE', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('SALDO_INSUFICIENTE');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Tope diario",
+      "description": "El tope diario de 5.000.000 se prueba con la cuenta 4005550143 de CLI-2002 (saldo 15.000.000), la única que puede mover 5 millones sin quedarse sin saldo.",
+      "item": [
+        {
+          "name": "05.1 POST c3 -> c1 3000000 con CLI-2002 responde 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-2002",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 3000000 desde la 4005550143 responde 201 con gmf 12000, debitoTotal 3012000 y saldoDisponible 11988000.\nPOR QUÉ: es la primera parte del tope: 3 de los 5 millones del día. El GMF de 3000000 es 12000 pesos y también sale de la cuenta, pero NO cuenta para el tope (solo cuentan los montos).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC3Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 3000000,\n  \"descripcion\": \"Primera del tope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('05.1 la transferencia se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('05.1 el GMF es 12000 y el saldo queda en 11988000', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(3000000);",
+                  "  pm.expect(j.gmf).to.eql(12000);",
+                  "  pm.expect(j.debitoTotal).to.eql(3012000);",
+                  "  pm.expect(j.saldoDisponible).to.eql(11988000);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX7788');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.2 POST c3 -> c1 2000000 con CLI-2002 responde 201 (tope justo en 5000000)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-2002",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 2000000 desde la misma cuenta responde 201 con gmf 8000, debitoTotal 2008000 y saldoDisponible 9980000.\nPOR QUÉ: 3000000 + 2000000 = 5000000, justo el tope diario: debe permitirse. La regla dice \"supera el tope\", no \"llega al tope\". El siguiente caso muestra que un peso más ya no pasa.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC3Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 2000000,\n  \"descripcion\": \"Segunda del tope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('05.2 la segunda transferencia del día se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('05.2 el GMF es 8000 y el saldo queda en 9980000', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(2000000);",
+                  "  pm.expect(j.gmf).to.eql(8000);",
+                  "  pm.expect(j.debitoTotal).to.eql(2008000);",
+                  "  pm.expect(j.saldoDisponible).to.eql(9980000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.3 POST c3 -> c1 1000 con CLI-2002 responde 422 TOPE_DIARIO_EXCEDIDO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-2002",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 1000 con el tope ya usado responde 422 con codigo TOPE_DIARIO_EXCEDIDO.\nPOR QUÉ: el saldo de la cuenta es de 15 millones, así que el único motivo del rechazo es el tope diario de 5 millones. Es la forma de comprobar que la regla se evalúa antes que el saldo.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC3Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 1000,\n  \"descripcion\": \"Excede el tope\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('05.3 la transferencia que excede el tope responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('05.3 el código de error es TOPE_DIARIO_EXCEDIDO', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('TOPE_DIARIO_EXCEDIDO');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05.4 GET historial c3 con CLI-2002 muestra el cupo 0",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-2002",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cuentas/{{cuentaC3Id}}/transferencias?pagina=0&tamano=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cuentas",
+                "{{cuentaC3Id}}",
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                },
+                {
+                  "key": "tamano",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "QUÉ prueba: el historial de la 4005550143 pedido con CLI-2002 responde 200 con cupoDiarioDisponible 0, saldo 9980000 y 2 transferencias.\nPOR QUÉ: el cupo es 5.000.000 menos lo enviado hoy (3000000 + 2000000) = 0. Las dos transferencias son las que el propio cliente hizo; el saldo confirma que solo se movieron 5 millones."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('05.4 el historial de la cuenta con CLI-2002 responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('05.4 el cupo diario quedó en 0 y el saldo en 9980000', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.cuenta.cupoDiarioDisponible).to.eql(0);",
+                  "  pm.expect(j.cuenta.saldoDisponible).to.eql(9980000);",
+                  "  pm.expect(j.totalElementos).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Idempotencia",
+      "description": "La protección contra el doble cobro: la cabecera Idempotency-Key con una clave fija. Estas tres peticiones usan la clave {{claveIdempotencia}} en lugar de una nueva.",
+      "item": [
+        {
+          "name": "06.1 POST idempotencia: primera vez con la clave fija responde 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la primera transferencia con la clave de idempotencia fija responde 201 con gmf 40, debitoTotal 10040 y saldoDisponible 6734552; su identificador se guarda para el siguiente caso.\nPOR QUÉ: el identificador de la transferencia es la prueba del problema del 30 de noviembre: si el navegador reintenta el POST, el servidor debe reconocer la clave y no debitar dos veces.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 10000,\n  \"descripcion\": \"Prueba de idempotencia\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('06.1 la primera transferencia con la clave fija se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('06.1 el GMF es 40 y el saldo queda en 6734552', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(10000);",
+                  "  pm.expect(j.gmf).to.eql(40);",
+                  "  pm.expect(j.debitoTotal).to.eql(10040);",
+                  "  pm.expect(j.saldoDisponible).to.eql(6734552);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX9921');",
+                  "});",
+                  "pm.test('06.1 el identificador de la transferencia queda guardado', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.id).to.be.a('string');",
+                  "  pm.expect(j.id.length).to.be.above(0);",
+                  "  pm.collectionVariables.set('idIdempotencia', j.id);",
+                  "  pm.collectionVariables.set('saldoIdempotencia', String(j.saldoDisponible));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.2 POST idempotencia: misma clave y mismo cuerpo responde 201 con el mismo id y el mismo saldo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la misma petición repetida (misma clave, mismo cuerpo) responde 201 con el MISMO identificador y el MISMO saldo, sin debitar otra vez.\nPOR QUÉ: es el reintento del navegador o del proxy. Si el saldo bajara 10040 otra vez, el cliente habría perdido doble dinero: el identificador y el saldo idénticos son la prueba de que el débito no se repitió.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 10000,\n  \"descripcion\": \"Prueba de idempotencia\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('06.2 el reintento responde 201 con la misma respuesta', function () { pm.response.to.have.status(201); });",
+                  "pm.test('06.2 el identificador es el mismo y el saldo no bajó dos veces', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.id).to.eql(pm.collectionVariables.get('idIdempotencia'));",
+                  "  pm.expect(j.saldoDisponible).to.eql(Number(pm.collectionVariables.get('saldoIdempotencia')));",
+                  "  pm.expect(j.saldoDisponible).to.eql(6734552);",
+                  "  pm.expect(j.gmf).to.eql(40);",
+                  "  pm.expect(j.debitoTotal).to.eql(10040);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06.3 POST idempotencia: misma clave con otro monto responde 422 CLAVE_IDEMPOTENCIA_REUTILIZADA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "{{clienteId}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: la misma clave con un monto distinto (20000) responde 422 con codigo CLAVE_IDEMPOTENCIA_REUTILIZADA.\nPOR QUÉ: reutilizar una clave para otra transferencia sería el camino para mover dos veces con una sola clave. El servidor debe rechazar el segundo uso con datos distintos.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC1Id}}\",\n  \"numeroCuentaDestino\": \"4001239921\",\n  \"monto\": 20000,\n  \"descripcion\": \"Prueba de idempotencia\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('06.3 la clave reutilizada con otro monto responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('06.3 el código de error es CLAVE_IDEMPOTENCIA_REUTILIZADA', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('CLAVE_IDEMPOTENCIA_REUTILIZADA');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Saldo exacto",
+      "description": "El caso límite del saldo: la cuenta 4009904417 de CLI-4004 tiene 1.004.000 pesos, exactamente lo que cuesta una transferencia de 1.000.000 con su GMF.",
+      "item": [
+        {
+          "name": "07.1 POST c5 -> c1 1000000 con CLI-4004 responde 201 y deja el saldo en 0",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-4004",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: una transferencia de 1000000 desde la 4009904417 responde 201 con gmf 4000, debitoTotal 1004000 y saldoDisponible 0.\nPOR QUÉ: 1000000 + 4000 de GMF = 1004000, justo el saldo de la cuenta. El caso comprueba dos cosas: que el GMF también se debita y que el servidor acepta dejar el saldo en cero (ni un peso negativo).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC5Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 1000000,\n  \"descripcion\": \"Saldo exacto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('07.1 la transferencia que consume todo el saldo se crea con 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('07.1 el débito total es 1004000 y el saldo queda exactamente en 0', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.estado).to.eql('EXITOSA');",
+                  "  pm.expect(j.monto).to.eql(1000000);",
+                  "  pm.expect(j.gmf).to.eql(4000);",
+                  "  pm.expect(j.debitoTotal).to.eql(1004000);",
+                  "  pm.expect(j.saldoDisponible).to.eql(0);",
+                  "  pm.expect(j.cuentaDestino).to.eql('XXXXXX7788');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07.2 POST c5 -> c1 1000 con CLI-4004 responde 422 SALDO_INSUFICIENTE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cliente-Id",
+                "value": "CLI-4004",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transferencias"
+              ]
+            },
+            "description": "QUÉ prueba: otra transferencia de 1000 desde la misma cuenta (ya en cero) responde 422 con codigo SALDO_INSUFICIENTE.\nPOR QUÉ: el saldo quedó en 0 y la transferencia necesita 1004. El saldo no puede quedar negativo: por eso se rechaza la operación y no se acepta \"a crédito\".",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idCuentaOrigen\": \"{{cuentaC5Id}}\",\n  \"numeroCuentaDestino\": \"4001237788\",\n  \"monto\": 1000,\n  \"descripcion\": \"Sin saldo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('07.2 la transferencia sin saldo responde 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('07.2 el código de error es SALDO_INSUFICIENTE', function () {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.codigo).to.eql('SALDO_INSUFICIENTE');",
+                  "  pm.expect(j.mensaje).to.be.a('string').and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
